@@ -25,6 +25,10 @@ class SubmissionStatusResponse(BaseModel):
     """Status, progress percentage, and completed tool results for one submission."""
 
     submission_id: str
+    filename: str | None = None
+    mime: str | None = None
+    size: int | None = None
+    sha256: str | None = None
     status: PublicSubmissionStatus
     progress: int = Field(ge=0, le=100)
     completed_tools: int = Field(ge=0)
@@ -110,9 +114,17 @@ async def get_submission_status(
     if submission is None:
         raise HTTPException(status_code=404, detail="Submission not found")
 
+    file_info = {
+        "filename": submission.filename,
+        "mime": submission.mime,
+        "size": submission.size,
+        "sha256": submission.sha256,
+    }
+
     if _is_expired(submission.status, submission.expires_at):
         return SubmissionStatusResponse(
             submission_id=submission.id,
+            **file_info,
             status="expired",
             progress=0,
             completed_tools=0,
@@ -127,6 +139,7 @@ async def get_submission_status(
     if submission.status == "completed":
         return SubmissionStatusResponse(
             submission_id=submission.id,
+            **file_info,
             status="done",
             progress=100,
             completed_tools=finished_tools,
@@ -140,6 +153,7 @@ async def get_submission_status(
 
     return SubmissionStatusResponse(
         submission_id=submission.id,
+        **file_info,
         status=submission.status,
         progress=progress,
         completed_tools=finished_tools,

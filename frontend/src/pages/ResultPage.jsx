@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   Clock,
+  Binary,
+  FileDown,
   FlaskConical,
   Layers,
   LayoutList,
@@ -11,15 +13,20 @@ import {
   Radio,
   RefreshCw,
 } from 'lucide-react';
+import { MotionConfig, motion as Motion } from 'motion/react';
 import BitPlaneViewer from '../components/BitPlaneViewer';
 import BrushProgressLoader from '../components/BrushProgressLoader';
+import SubmissionSummary from '../components/SubmissionSummary';
+import ToolCard from '../components/ToolCard';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { POLL_INTERVAL_MS, useSubmission } from '../hooks/useSubmission';
 import { ROUTES } from '../lib/routes';
 
 const RESULT_TABS = [
-  { id: 'overview', label: 'Overview', icon: LayoutList },
+  { id: 'overview', label: 'Tools', icon: LayoutList },
   { id: 'bit-planes', label: 'Bit planes', icon: Layers },
+  { id: 'hex', label: 'Hex', icon: Binary },
+  { id: 'files', label: 'Files', icon: FileDown },
 ];
 
 const CONNECTION_LABELS = {
@@ -48,6 +55,14 @@ export default function ResultPage() {
     if (!Array.isArray(results)) return null;
     return results.find((r) => r.tool === 'bitplanes') || null;
   }, [submission]);
+
+  const files = useMemo(
+    () =>
+      (submission?.results ?? []).flatMap((r) =>
+        (r.files ?? []).map((path) => ({ tool: r.tool, path })),
+      ),
+    [submission],
+  );
 
   const handleSelectTab = (tabId) => {
     const next = new URLSearchParams(searchParams);
@@ -95,11 +110,7 @@ export default function ResultPage() {
   const renderBitPlanesContent = () => {
     if (demoMode) {
       return (
-        <BitPlaneViewer
-          submissionId={id}
-          demoMode
-          onExitDemo={() => handleSetDemoMode(false)}
-        />
+        <BitPlaneViewer submissionId={id} demoMode onExitDemo={() => handleSetDemoMode(false)} />
       );
     }
 
@@ -262,253 +273,302 @@ export default function ResultPage() {
   };
 
   return (
-    <section className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-block rounded-full bg-paper-high px-3 py-1 text-xs font-semibold uppercase tracking-wide text-ink">
-              Analysis Result
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-raised px-2.5 py-0.5 font-mono text-xs text-ink-muted">
-              {isPending && (
-                <Loader2 className="h-3 w-3 animate-spin text-crimson" aria-hidden="true" />
-              )}
-              {statusLabel}
-            </span>
-            {connectionLabel && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-raised px-2.5 py-0.5 font-mono text-xs text-ink-muted">
-                <Radio
-                  className={`h-3 w-3 ${
-                    connectionMode === 'sse' ? 'text-green' : 'text-gold'
-                  }`}
-                  aria-hidden="true"
-                />
-                {connectionLabel}
+    <MotionConfig reducedMotion="user">
+      <section className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-block rounded-full bg-paper-high px-3 py-1 text-xs font-semibold uppercase tracking-wide text-ink">
+                Analysis Result
               </span>
-            )}
-          </div>
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl sm:text-3xl">
-            <span>Result</span>
-            <code className="rounded-lg bg-paper-high px-2.5 py-0.5 font-mono text-lg text-crimson sm:text-xl">
-              {id}
-            </code>
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {!demoMode && (
-            <button
-              type="button"
-              onClick={() => handleSetDemoMode(true)}
-              className="btn btn-ghost btn-sm"
-            >
-              <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-              Demo mode
-            </button>
-          )}
-          <Link to={ROUTES.UPLOAD} className="btn btn-outline btn-sm">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            New upload
-          </Link>
-        </div>
-      </div>
-
-      {/* Transient Network / Reconnect / Fallback Banner */}
-      {!demoMode && transientNotice && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/50 bg-paper-raised px-4 py-3 text-xs text-ink"
-        >
-          <div className="flex items-center gap-2">
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-gold" aria-hidden="true" />
-            <span>{transientNotice}</span>
-          </div>
-          <button type="button" onClick={retry} className="btn btn-outline btn-sm h-7 px-2.5">
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            Retry now
-          </button>
-        </div>
-      )}
-
-      {/* Live Enso Brush-Circle Progress Card while Queued or Running */}
-      {isPending && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex flex-col items-center gap-6 rounded-2xl border border-line bg-paper-raised p-6 sm:flex-row sm:items-center"
-        >
-          <BrushProgressLoader
-            completedTools={submission?.completed_tools ?? 0}
-            totalTools={submission?.total_tools ?? 0}
-            progress={submission?.progress ?? 0}
-            size={156}
-          />
-          <div className="flex-1 space-y-2 text-center sm:text-left">
-            <p className="text-base font-semibold text-ink">
-              {submission?.status === 'queued'
-                ? 'Queued — waiting for analysis worker…'
-                : 'Analysis running — tool cards fill in live'}
-            </p>
-            <p className="text-sm text-ink-muted">
-              {submission?.completed_tools ?? 0} of {submission?.total_tools ?? 0} analyzers
-              finished ({submission?.progress ?? 0}%). Results stream in automatically without
-              refreshing the page.
-            </p>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-paper-high">
-              <div
-                className="h-full rounded-full bg-crimson transition-all duration-300"
-                style={{ width: `${Math.max(4, submission?.progress ?? 0)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div
-        role="tablist"
-        aria-label="Analysis result sections"
-        className="flex flex-wrap gap-1 border-b border-line"
-      >
-        {RESULT_TABS.map((tab, index) => {
-          const Icon = tab.icon;
-          const isSelected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                tabRefs.current[index] = el;
-              }}
-              id={`result-tab-${tab.id}`}
-              role="tab"
-              type="button"
-              aria-selected={isSelected}
-              aria-controls={`result-panel-${tab.id}`}
-              tabIndex={isSelected ? 0 : -1}
-              onClick={() => handleSelectTab(tab.id)}
-              onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`-mb-px inline-flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-crimson ${
-                isSelected
-                  ? 'border-crimson text-crimson'
-                  : 'border-transparent text-ink-muted hover:border-line hover:text-ink'
-              }`}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {tab.label}
-              {tab.id === 'overview' && !demoMode && submission?.results?.length > 0 && (
-                <span className="rounded-full bg-paper-high px-2 py-0.5 font-mono text-[11px] text-ink-muted">
-                  {submission.results.length}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-raised px-2.5 py-0.5 font-mono text-xs text-ink-muted">
+                {isPending && (
+                  <Loader2 className="h-3 w-3 animate-spin text-crimson" aria-hidden="true" />
+                )}
+                {statusLabel}
+              </span>
+              {connectionLabel && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper-raised px-2.5 py-0.5 font-mono text-xs text-ink-muted">
+                  <Radio
+                    className={`h-3 w-3 ${connectionMode === 'sse' ? 'text-green' : 'text-gold'}`}
+                    aria-hidden="true"
+                  />
+                  {connectionLabel}
                 </span>
               )}
-            </button>
-          );
-        })}
-      </div>
+            </div>
+            <h1 className="flex flex-wrap items-center gap-2 text-2xl sm:text-3xl">
+              <span>Result</span>
+              <code className="rounded-lg bg-paper-high px-2.5 py-0.5 font-mono text-lg text-crimson sm:text-xl">
+                {id}
+              </code>
+            </h1>
+          </div>
 
-      {/* Overview Tab Panel */}
-      {activeTab === 'overview' && (
-        <div
-          id="result-panel-overview"
-          role="tabpanel"
-          aria-labelledby="result-tab-overview"
-          className="space-y-4"
-        >
-          {demoMode ? (
-            <div className="space-y-3 rounded-2xl border border-line bg-paper-raised p-6">
-              <h2 className="font-sans text-lg font-semibold text-ink">Demo mode active</h2>
-              <p className="max-w-2xl text-sm text-ink-muted">
-                You are viewing generated sample bit-plane data. Real submission results are hidden
-                while demo mode is enabled.
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {!demoMode && (
+              <button
+                type="button"
+                onClick={() => handleSetDemoMode(true)}
+                className="btn btn-ghost btn-sm"
+              >
+                <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                Demo mode
+              </button>
+            )}
+            <Link to={ROUTES.UPLOAD} className="btn btn-outline btn-sm">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              New upload
+            </Link>
+          </div>
+        </div>
+
+        {/* Transient Network / Reconnect / Fallback Banner */}
+        {!demoMode && transientNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/50 bg-paper-raised px-4 py-3 text-xs text-ink"
+          >
+            <div className="flex items-center gap-2">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-gold" aria-hidden="true" />
+              <span>{transientNotice}</span>
+            </div>
+            <button type="button" onClick={retry} className="btn btn-outline btn-sm h-7 px-2.5">
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              Retry now
+            </button>
+          </div>
+        )}
+
+        {/* Live Enso Brush-Circle Progress Card while Queued or Running */}
+        {isPending && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-col items-center gap-6 rounded-2xl border border-line bg-paper-raised p-6 sm:flex-row sm:items-center"
+          >
+            <BrushProgressLoader
+              completedTools={submission?.completed_tools ?? 0}
+              totalTools={submission?.total_tools ?? 0}
+              progress={submission?.progress ?? 0}
+              size={156}
+            />
+            <div className="flex-1 space-y-2 text-center sm:text-left">
+              <p className="text-base font-semibold text-ink">
+                {submission?.status === 'queued'
+                  ? 'Queued — waiting for analysis worker…'
+                  : 'Analysis running — tool cards fill in live'}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSelectTab('bit-planes')}
-                  className="btn btn-primary btn-sm"
-                >
-                  Open Bit Planes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSetDemoMode(false)}
-                  className="btn btn-ghost btn-sm"
-                >
-                  Exit Demo Mode
-                </button>
+              <p className="text-sm text-ink-muted">
+                {submission?.completed_tools ?? 0} of {submission?.total_tools ?? 0} analyzers
+                finished ({submission?.progress ?? 0}%). Results stream in automatically without
+                refreshing the page.
+              </p>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-paper-high">
+                <div
+                  className="h-full rounded-full bg-crimson transition-all duration-300"
+                  style={{
+                    width: `${Math.max(4, submission?.progress ?? 0)}%`,
+                  }}
+                />
               </div>
             </div>
-          ) : fetchState === 'loading' ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-paper-raised p-10 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-crimson" aria-hidden="true" />
-              <p className="text-sm font-semibold text-ink">Connecting to live analysis stream…</p>
-            </div>
-          ) : fetchState === 'error' || fetchState === 'not_found' ? (
+          </div>
+        )}
+
+        {!demoMode && fetchState === 'loaded' && submission && (
+          <SubmissionSummary submission={submission} />
+        )}
+
+        {/* Tabs */}
+        <div
+          role="tablist"
+          aria-label="Analysis result sections"
+          className="flex max-w-full gap-1 overflow-x-auto border-b border-line"
+        >
+          {RESULT_TABS.map((tab, index) => {
+            const Icon = tab.icon;
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el;
+                }}
+                id={`result-tab-${tab.id}`}
+                role="tab"
+                type="button"
+                aria-selected={isSelected}
+                aria-controls={`result-panel-${tab.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => handleSelectTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, index)}
+                className={`relative inline-flex shrink-0 cursor-pointer items-center gap-2 px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-crimson sm:px-4 ${
+                  isSelected ? 'text-crimson' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Icon className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+                {tab.label}
+                {isSelected && (
+                  <Motion.span
+                    layoutId="result-tab-indicator"
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-crimson"
+                  />
+                )}
+                {tab.id === 'overview' && !demoMode && submission?.results?.length > 0 && (
+                  <span className="rounded-full bg-paper-high px-2 py-0.5 font-mono text-[11px] text-ink-muted">
+                    {submission.results.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <Motion.div
+          key={activeTab}
+          initial={{ opacity: 0, x: 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          {/* Overview Tab Panel */}
+          {activeTab === 'overview' && (
             <div
-              role="alert"
-              className="space-y-4 rounded-2xl border border-crimson/40 bg-paper-raised p-6"
+              id="result-panel-overview"
+              role="tabpanel"
+              aria-labelledby="result-tab-overview"
+              className="space-y-4"
             >
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-crimson" aria-hidden="true" />
-                <div className="space-y-1">
-                  <h2 className="font-sans text-base font-semibold text-ink">
-                    {fetchState === 'not_found'
-                      ? 'Submission not found'
-                      : 'Could not load submission results'}
-                  </h2>
-                  <p className="text-sm text-ink-muted">
-                    {errorDetail || `Could not load analysis summary for ${id}.`}
+              {demoMode ? (
+                <div className="space-y-3 rounded-2xl border border-line bg-paper-raised p-6">
+                  <h2 className="font-sans text-lg font-semibold text-ink">Demo mode active</h2>
+                  <p className="max-w-2xl text-sm text-ink-muted">
+                    You are viewing generated sample bit-plane data. Real submission results are
+                    hidden while demo mode is enabled.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('bit-planes')}
+                      className="btn btn-primary btn-sm"
+                    >
+                      Open Bit Planes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSetDemoMode(false)}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      Exit Demo Mode
+                    </button>
+                  </div>
+                </div>
+              ) : fetchState === 'loading' ? (
+                <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-paper-raised p-10 text-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-crimson" aria-hidden="true" />
+                  <p className="text-sm font-semibold text-ink">
+                    Connecting to live analysis stream…
                   </p>
                 </div>
-              </div>
-              <button type="button" onClick={retry} className="btn btn-primary btn-sm">
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Retry
-              </button>
-            </div>
-          ) : submission?.results?.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {submission.results.map((result) => (
-                <article
-                  key={result.tool}
-                  className="rounded-xl border border-line bg-paper-raised p-4 transition-colors hover:border-crimson/40"
+              ) : fetchState === 'error' || fetchState === 'not_found' ? (
+                <div
+                  role="alert"
+                  className="space-y-4 rounded-2xl border border-crimson/40 bg-paper-raised p-6"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-mono text-sm font-semibold text-ink">{result.tool}</h2>
-                    <span className="rounded-full bg-paper-high px-2 py-0.5 font-mono text-[11px] text-ink-muted">
-                      {result.status} · {result.duration_ms}ms
-                    </span>
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle
+                      className="mt-0.5 h-5 w-5 shrink-0 text-crimson"
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-1">
+                      <h2 className="font-sans text-base font-semibold text-ink">
+                        {fetchState === 'not_found'
+                          ? 'Submission not found'
+                          : 'Could not load submission results'}
+                      </h2>
+                      <p className="text-sm text-ink-muted">
+                        {errorDetail || `Could not load analysis summary for ${id}.`}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-2 text-sm text-ink-muted">{result.summary}</p>
-                </article>
-              ))}
+                  <button type="button" onClick={retry} className="btn btn-primary btn-sm">
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Retry
+                  </button>
+                </div>
+              ) : submission?.results?.length > 0 ? (
+                <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+                  {submission.results.map((result) => (
+                    <ToolCard key={result.tool} result={result} />
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-line bg-paper-raised p-6">
+                  <h2 className="font-sans text-lg font-semibold text-ink">Analysis summary</h2>
+                  <p className="mt-2 max-w-2xl text-sm text-ink-muted">
+                    {isPending
+                      ? `Analysis for ${id} is currently ${submission?.status}. Tool cards will appear here live as each analyzer finishes.`
+                      : submission?.status === 'expired'
+                        ? `Submission ${id} has expired and its results are no longer available.`
+                        : `No tool results are available yet for ${id}.`}
+                  </p>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="rounded-2xl border border-line bg-paper-raised p-6">
-              <h2 className="font-sans text-lg font-semibold text-ink">Analysis summary</h2>
-              <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-                {isPending
-                  ? `Analysis for ${id} is currently ${submission?.status}. Tool cards will appear here live as each analyzer finishes.`
-                  : submission?.status === 'expired'
-                    ? `Submission ${id} has expired and its results are no longer available.`
-                    : `No tool results are available yet for ${id}.`}
+          )}
+
+          {/* Bit Planes Tab Panel */}
+          {activeTab === 'bit-planes' && (
+            <div
+              id="result-panel-bit-planes"
+              role="tabpanel"
+              aria-labelledby="result-tab-bit-planes"
+            >
+              {renderBitPlanesContent()}
+            </div>
+          )}
+          {activeTab === 'hex' && (
+            <div id="result-panel-hex" role="tabpanel" aria-labelledby="result-tab-hex">
+              <p className="rounded-2xl border border-line bg-paper-raised p-6 text-sm text-ink-muted">
+                The hex viewer is not built yet.
               </p>
             </div>
           )}
-        </div>
-      )}
 
-      {/* Bit Planes Tab Panel */}
-      {activeTab === 'bit-planes' && (
-        <div
-          id="result-panel-bit-planes"
-          role="tabpanel"
-          aria-labelledby="result-tab-bit-planes"
-        >
-          {renderBitPlanesContent()}
-        </div>
-      )}
-    </section>
+          {activeTab === 'files' && (
+            <div id="result-panel-files" role="tabpanel" aria-labelledby="result-tab-files">
+              {files.length > 0 ? (
+                <ul className="divide-y divide-line rounded-2xl border border-line bg-paper-raised">
+                  {files.map(({ tool, path }) => (
+                    <li
+                      key={`${tool}/${path}`}
+                      className="flex flex-wrap justify-between gap-2 p-3"
+                    >
+                      <a
+                        href={`/api/submissions/${encodeURIComponent(id)}/files/${path
+                          .split('/')
+                          .map(encodeURIComponent)
+                          .join('/')}`}
+                        download
+                        className="min-w-0 break-all font-mono text-sm text-crimson underline"
+                      >
+                        {path}
+                      </a>
+                      <span className="text-xs text-ink-muted">{tool}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-2xl border border-line bg-paper-raised p-6 text-sm text-ink-muted">
+                  No files were extracted.
+                </p>
+              )}
+            </div>
+          )}
+        </Motion.div>
+      </section>
+    </MotionConfig>
   );
 }
