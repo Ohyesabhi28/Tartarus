@@ -585,6 +585,21 @@ def test_lock_directory_failure_removes_staged_file(
     assert not repository.submissions
 
 
+def test_capacity_lost_after_staging(upload_client):
+    from app.workers.queue import QueueFullError
+
+    client, repository, _ = upload_client
+
+    def full(submission_id):
+        raise QueueFullError
+
+    app.dependency_overrides[get_job_enqueuer] = lambda: full
+    response = send_image(client, image_bytes())
+    assert response.status_code == 503
+    assert "queue is full" in response.json()["detail"]
+    assert next(iter(repository.submissions.values())).status == "failed"
+
+
 def test_failed_enqueue_recovers_on_identical_reupload(upload_client):
     client, repository, _ = upload_client
     enqueued_ids = []
@@ -611,6 +626,12 @@ def test_failed_enqueue_recovers_on_identical_reupload(upload_client):
     assert second.json()["status"] == "queued"
     assert stored.status == "queued"
     assert enqueued_ids == [stored.id]
+
+
+@pytest.fixture(autouse=True)
+def isolate_http_tests(monkeypatch):
+    monkeypatch.setattr("app.middleware.ratelimit.RateLimitMiddleware.check", lambda *_: None)
+    monkeypatch.setattr("app.workers.queue.check_capacity", lambda: None)
 
 
 class UniqueCollection:

@@ -18,6 +18,7 @@ import BitPlaneViewer from '../components/BitPlaneViewer';
 import BrushProgressLoader from '../components/BrushProgressLoader';
 import SubmissionSummary from '../components/SubmissionSummary';
 import ToolCard from '../components/ToolCard';
+import RateLimitedPage from './RateLimitedPage';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { POLL_INTERVAL_MS, useSubmission } from '../hooks/useSubmission';
 import { ROUTES } from '../lib/routes';
@@ -45,8 +46,9 @@ export default function ResultPage() {
   const defaultTab = demoMode ? 'bit-planes' : 'overview';
   const activeTab = RESULT_TABS.some((t) => t.id === tabParam) ? tabParam : defaultTab;
 
-  const { submission, fetchState, connectionMode, errorDetail, transientNotice, retry } =
-    useSubmission(id, { enabled: !demoMode });
+  const {
+    submission, fetchState, connectionMode, errorDetail, transientNotice, rateLimit, reportReadLimit, retry,
+  } = useSubmission(id, { enabled: !demoMode });
 
   const tabRefs = useRef([]);
 
@@ -80,6 +82,10 @@ export default function ResultPage() {
     }
     setSearchParams(next, { replace: true });
   };
+
+  if (rateLimit && !rateLimit.retryArtifact) {
+    return <RateLimitedPage limit={rateLimit} onRetry={retry} />;
+  }
 
   const handleTabKeyDown = (e, index) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -269,12 +275,20 @@ export default function ResultPage() {
       );
     }
 
-    return <BitPlaneViewer toolResult={bitPlanesResult} submissionId={id} />;
+    return (
+      <BitPlaneViewer
+        key={id}
+        toolResult={bitPlanesResult}
+        submissionId={id}
+        onRateLimit={reportReadLimit}
+        suspended={Boolean(rateLimit)}
+      />
+    );
   };
 
-  return (
+  const result = (
     <MotionConfig reducedMotion="user">
-      <section className="space-y-6">
+      <section className="space-y-6" hidden={Boolean(rateLimit)}>
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
@@ -570,5 +584,12 @@ export default function ResultPage() {
         </Motion.div>
       </section>
     </MotionConfig>
+  );
+
+  return (
+    <>
+      {rateLimit?.retryArtifact && <RateLimitedPage limit={rateLimit} onRetry={retry} />}
+      {result}
+    </>
   );
 }

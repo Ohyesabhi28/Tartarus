@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import BitPlaneShowcase from '../components/BitPlaneShowcase';
+import RateLimitedPage from './RateLimitedPage';
 import BlossomBackdrop from '../components/BlossomBackdrop';
 import DeepAnalysisToggle from '../components/DeepAnalysisToggle';
 import DropZone from '../components/DropZone';
@@ -92,6 +93,7 @@ export default function UploadPage() {
 
   // Support pasting an image directly anywhere on the upload screen
   useEffect(() => {
+    if (error?.rateLimit) return;
     const onPaste = (event) => {
       if (status === 'uploading' || status === 'success') return;
       const items = event.clipboardData?.items;
@@ -111,7 +113,7 @@ export default function UploadPage() {
 
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [handleFileSelect, status]);
+  }, [handleFileSelect, status, error?.rateLimit]);
 
   // Clean up pending mock timers, XHR requests, or object URLs on unmount
   useEffect(() => {
@@ -180,6 +182,11 @@ export default function UploadPage() {
     } catch (err) {
       activeUploadRef.current = null;
       if (err?.name === 'AbortError') return;
+      if (err?.rateLimit) {
+        setStatus('ready');
+        setError(err);
+        return;
+      }
 
       setStatus('error');
       setError({
@@ -188,6 +195,10 @@ export default function UploadPage() {
       });
     }
   };
+
+  if (error?.rateLimit) {
+    return <RateLimitedPage limit={error.rateLimit} onRetry={() => setError(null)} />;
+  }
 
   const isLocked = status === 'uploading' || status === 'success' || status === 'validating';
   const canSubmit = Boolean(file) && !isLocked;
