@@ -155,6 +155,18 @@ def test_serves_real_bitplane_and_remap_artifacts(artifact_client):
     assert remap_res.content.startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_status_returns_file_details_only_until_expiry(artifact_client):
+    client, sub_id, expired_id, _, _ = artifact_client
+    keys = ("filename", "mime", "size", "sha256")
+
+    live = client.get(f"/api/submissions/{sub_id}").json()
+    assert all(live[key] for key in keys)
+
+    expired = client.get(f"/api/submissions/{expired_id}").json()
+    assert expired["status"] == "expired"
+    assert all(expired[key] is None for key in keys)
+
+
 def test_rejects_unknown_and_expired_submissions(artifact_client):
     client, _, expired_id, _, _ = artifact_client
 

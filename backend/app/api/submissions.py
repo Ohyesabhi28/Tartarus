@@ -124,7 +124,6 @@ async def get_submission_status(
     if _is_expired(submission.status, submission.expires_at):
         return SubmissionStatusResponse(
             submission_id=submission.id,
-            **file_info,
             status="expired",
             progress=0,
             completed_tools=0,
