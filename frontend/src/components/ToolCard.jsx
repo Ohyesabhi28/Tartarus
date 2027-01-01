@@ -3,6 +3,7 @@ import { AnimatePresence, motion as Motion } from 'motion/react';
 import { Check, ChevronDown, Clock, Minus, X } from 'lucide-react';
 import CopyButton from './CopyButton';
 import { verdictOf } from '../lib/verdict';
+import { splitByFlags } from '../lib/highlight';
 
 // A very long output would freeze the page, so only this many lines render at first.
 const LINE_LIMIT = 300;
@@ -28,15 +29,14 @@ function Stamp({ verdict }) {
 }
 
 function highlightLine(line, flags) {
-  const hit = flags.find((flag) => line.includes(flag));
-  if (!hit) return line;
-  const [before, ...rest] = line.split(hit);
-  return (
-    <>
-      {before}
-      <mark className="rounded bg-blossom px-0.5 font-semibold text-ink">{hit}</mark>
-      {highlightLine(rest.join(hit), flags)}
-    </>
+  return splitByFlags(line, flags).map((part, index) =>
+    part.hit ? (
+      <mark key={index} className="rounded bg-blossom px-0.5 font-semibold text-ink">
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    ),
   );
 }
 

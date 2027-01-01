@@ -1,20 +1,10 @@
 import CopyButton from './CopyButton';
-import { verdictOf } from '../lib/verdict';
+import { overallVerdict, verdictOf } from '../lib/verdict';
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function overallVerdict(submission) {
-  const results = submission.results ?? [];
-  const found = results.filter((r) => verdictOf(r) === 'found').length;
-  if (found > 0) return `Findings from ${found} of ${results.length} tools`;
-  if (submission.status === 'queued' || submission.status === 'running') return 'Analysing…';
-  if (submission.status === 'failed') return 'Analysis failed';
-  if (submission.status === 'expired') return 'Expired';
-  return 'Nothing found';
 }
 
 const PILL = 'rounded-full border border-line bg-paper-raised px-3 py-1 text-xs text-ink';
