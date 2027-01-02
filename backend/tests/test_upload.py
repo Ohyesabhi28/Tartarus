@@ -13,7 +13,11 @@ from PIL import Image
 from pydantic import SecretStr
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from app.api.deps import get_job_enqueuer, get_submission_repository
+from app.api.deps import (
+    get_job_enqueuer,
+    get_submission_repository,
+    get_tool_result_repository,
+)
 from app.config import settings
 from app.db.repository import SUBMISSIONS, SubmissionRepository
 from app.main import app
@@ -689,3 +693,32 @@ def test_reupload_after_expiry_creates_a_fresh_submission(upload_client, monkeyp
     assert queued == [response["submission_id"]]
     (record,) = collection.documents
     assert record["expires_at"] - record["created_at"] == timedelta(seconds=60)
+
+
+def test_duplicate_uploads_never_share_a_filename(upload_client):
+    client, repository, _ = upload_client
+
+    class NoResults:
+        async def list_for_submission(self, submission_id):
+            return []
+
+    app.dependency_overrides[get_tool_result_repository] = lambda: NoResults()
+    try:
+        content = image_bytes()
+        first = client.post(
+            "/api/upload", files={"file": ("alice-secret.png", content, "image/png")}
+        )
+        second = client.post(
+            "/api/upload", files={"file": ("bob.png", content, "image/png")}
+        )
+        submission_id = first.json()["submission_id"]
+        shared = client.get(f"/api/submissions/{submission_id}")
+    finally:
+        app.dependency_overrides.pop(get_tool_result_repository, None)
+
+    assert second.json()["submission_id"] == submission_id
+    assert len(repository.submissions) == 1
+    for response in (first, second, shared):
+        assert response.status_code < 300
+        assert "alice-secret" not in response.text
+        assert "bob.png" not in response.text

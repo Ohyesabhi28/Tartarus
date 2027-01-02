@@ -157,10 +157,11 @@ def test_serves_real_bitplane_and_remap_artifacts(artifact_client):
 
 def test_status_returns_file_details_only_until_expiry(artifact_client):
     client, sub_id, expired_id, _, _ = artifact_client
-    keys = ("filename", "mime", "size", "sha256")
+    keys = ("mime", "size", "sha256")
 
     live = client.get(f"/api/submissions/{sub_id}").json()
     assert all(live[key] for key in keys)
+    assert "filename" not in live
 
     expired = client.get(f"/api/submissions/{expired_id}").json()
     assert expired["status"] == "expired"

@@ -13,6 +13,7 @@ import {
   validateImageFile,
 } from '../components/uploadHelpers';
 import { retentionUrl } from '../components/retentionUrl';
+import { rememberFilename } from '../lib/filenames';
 
 function formatRetention(seconds) {
   const [size, unit] =
@@ -173,6 +174,7 @@ export default function UploadPage() {
       const response = await req.promise;
       activeUploadRef.current = null;
       setStatus('success');
+      rememberFilename(response.submission_id, file.name);
 
       redirectTimerRef.current = window.setTimeout(() => {
         navigate(`/result/${response.submission_id}`, {

@@ -1,4 +1,5 @@
 import CopyButton from './CopyButton';
+import { recallFilename } from '../lib/filenames';
 import { overallVerdict, verdictOf } from '../lib/verdict';
 
 function formatSize(bytes) {
@@ -10,7 +11,8 @@ function formatSize(bytes) {
 const PILL = 'rounded-full border border-line bg-paper-raised px-3 py-1 text-xs text-ink';
 
 export default function SubmissionSummary({ submission }) {
-  const { filename, mime, size, sha256 } = submission;
+  const { submission_id: submissionId, mime, size, sha256 } = submission;
+  const filename = recallFilename(submissionId);
 
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-paper-raised p-4 sm:p-6">

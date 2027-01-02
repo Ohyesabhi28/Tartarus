@@ -25,7 +25,6 @@ class SubmissionStatusResponse(BaseModel):
     """Status, progress percentage, and completed tool results for one submission."""
 
     submission_id: str
-    filename: str | None = None
     mime: str | None = None
     size: int | None = None
     sha256: str | None = None
@@ -114,8 +113,9 @@ async def get_submission_status(
     if submission is None:
         raise HTTPException(status_code=404, detail="Submission not found")
 
+    # No filename here: identical uploads share a submission, so it would
+    # show the first uploader's filename to everyone else.
     file_info = {
-        "filename": submission.filename,
         "mime": submission.mime,
         "size": submission.size,
         "sha256": submission.sha256,
