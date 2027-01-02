@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useCallback, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -17,6 +17,7 @@ import { MotionConfig, motion as Motion } from 'motion/react';
 import BitPlaneViewer from '../components/BitPlaneViewer';
 import BrushProgressLoader from '../components/BrushProgressLoader';
 import SubmissionSummary from '../components/SubmissionSummary';
+import { downloadArtifact } from '../lib/artifacts';
 import ToolCard from '../components/ToolCard';
 import RateLimitedPage from './RateLimitedPage';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -64,6 +65,22 @@ export default function ResultPage() {
         (r.files ?? []).map((path) => ({ tool: r.tool, path })),
       ),
     [submission],
+  );
+
+  const [fileError, setFileError] = useState(null);
+
+  // Only the blocked file is retried after a cooldown; results stay loaded.
+  const handleDownloadFile = useCallback(
+    async function download(path) {
+      setFileError(null);
+      try {
+        await downloadArtifact(id, path);
+      } catch (error) {
+        if (error.rateLimit && reportReadLimit(error.rateLimit, () => download(path))) return;
+        setFileError({ path, message: error.message });
+      }
+    },
+    [id, reportReadLimit],
   );
 
   const handleSelectTab = (tabId) => {
@@ -560,17 +577,19 @@ export default function ResultPage() {
                       key={`${tool}/${path}`}
                       className="flex flex-wrap justify-between gap-2 p-3"
                     >
-                      <a
-                        href={`/api/submissions/${encodeURIComponent(id)}/files/${path
-                          .split('/')
-                          .map(encodeURIComponent)
-                          .join('/')}`}
-                        download
-                        className="min-w-0 break-all font-mono text-sm text-crimson underline"
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadFile(path)}
+                        className="min-w-0 break-all text-left font-mono text-sm text-crimson underline"
                       >
                         {path}
-                      </a>
+                      </button>
                       <span className="text-xs text-ink-muted">{tool}</span>
+                      {fileError?.path === path && (
+                        <p role="alert" className="w-full text-xs text-crimson">
+                          {fileError.message}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>
